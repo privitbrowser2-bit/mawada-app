@@ -1,0 +1,78 @@
+name: 🌸 Deploy Mawada App
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  # ── Job 1: Build & Validate ──────────────────────────
+  build:
+    name: Build & Validate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 🔍 Validate HTML file exists
+        run: |
+          if [ ! -f "index.html" ]; then
+            echo "❌ ERROR: index.html not found!"
+            exit 1
+          fi
+          echo "✅ index.html found"
+
+      - name: 📋 Show file info
+        run: |
+          echo "📁 Repository contents:"
+          ls -la
+          echo ""
+          echo "📄 index.html size: $(wc -c < index.html) bytes"
+          echo "📝 index.html lines: $(wc -l < index.html)"
+
+      - name: 🏗️ Prepare deployment folder
+        run: |
+          mkdir -p _site
+          cp index.html _site/index.html
+          # Copy any extra assets if present
+          [ -d "assets" ] && cp -r assets _site/assets || true
+          [ -d "public" ] && cp -r public/* _site/ || true
+          echo "✅ Build complete"
+          echo "📦 Files in _site:"
+          ls -la _site/
+
+      - name: ⬆️ Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  # ── Job 2: Deploy to GitHub Pages ───────────────────
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: 🚀 Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: 🌸 Success message
+        run: |
+          echo "🎉 موده's app deployed successfully!"
+          echo "🌐 URL: ${{ steps.deployment.outputs.page_url }}"
